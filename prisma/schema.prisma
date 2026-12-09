@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  MITRA
+  PENERIMA
+  ADMIN
+}
+
+enum BusinessCategory {
+  RESTORAN
+  KAFE
+  KANTIN
+}
+
+enum RecipientType {
+  INDIVIDU
+  KOMUNITAS
+}
+
+enum FoodStatus {
+  AVAILABLE
+  SOLD_OUT
+  EXPIRED
+  ARCHIVED
+}
+
+enum PickupStatus {
+  PENDING
+  APPROVED
+  ON_PICKUP
+  COMPLETED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  phone        String
+  role         UserRole   @default(PENERIMA)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  restaurant   Restaurant?
+  recipient    Recipient?
+
+  @@map("users")
+}
+
+model Restaurant {
+  id           String           @id @default(uuid())
+  userId       String           @unique @map("user_id")
+  businessName String           @map("business_name")
+  category     BusinessCategory @default(RESTORAN)
+  address      String
+  closingTime  String           @map("closing_time")
+  isVerified   Boolean          @default(true) @map("is_verified")
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foods        SurplusFood[]
+
+  @@map("restaurants")
+}
+
+model Recipient {
+  id            String          @id @default(uuid())
+  userId        String          @unique @map("user_id")
+  recipientType RecipientType   @default(INDIVIDU) @map("recipient_type")
+  address       String
+  notes         String?
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests      PickupRequest[]
+
+  @@map("recipients")
+}
+
+model SurplusFood {
+  id                   String          @id @default(uuid())
+  restaurantId         String          @map("restaurant_id")
+  foodName             String          @map("food_name")
+  category             String
+  imageUrl             String?         @map("image_url")
+  initialPortions      Int             @map("initial_portions")
+  availablePortions    Int             @map("available_portions")
+  weightPerPortionGram Int             @map("weight_per_portion_gram")
+  price                Int             @default(0)
+  expiredAt            DateTime        @map("expired_at")
+  status               FoodStatus      @default(AVAILABLE)
+  isDeleted            Boolean         @default(false) @map("is_deleted")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  restaurant           Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  requests             PickupRequest[]
+
+  @@map("surplus_foods")
+}
+
+model PickupRequest {
+  id                  String       @id @default(uuid())
+  foodId              String       @map("food_id")
+  recipientId         String       @map("recipient_id")
+  requestedPortions   Int          @map("requested_portions")
+  pickupCode          String       @unique @map("pickup_code")
+  estimatedPickupTime DateTime     @map("estimated_pickup_time")
+  status              PickupStatus @default(PENDING)
+  completedAt         DateTime?    @map("completed_at")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  food                SurplusFood  @relation(fields: [foodId], references: [id], onDelete: Restrict)
+  recipient           Recipient    @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@map("pickup_requests")
+}
